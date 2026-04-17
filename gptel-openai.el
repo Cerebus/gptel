@@ -36,7 +36,8 @@
 ;; OpenAI Completions Backend
 (cl-defstruct (gptel-openai (:constructor gptel--make-openai)
                             (:copier nil)
-                            (:include gptel-backend)))
+                            (:include gptel-backend))
+  use-max-completion-tokens)
 
 ;; OpenAI Responses Backend
 (cl-defstruct (gptel-openai-responses (:constructor gptel--make-openai-responses)
@@ -240,7 +241,11 @@ Mutate state INFO with response metadata."
     (when gptel-max-tokens
       ;; HACK: The OpenAI API has deprecated max_tokens, but we still need it
       ;; for OpenAI-compatible APIs like GPT4All (#485)
-      (plist-put prompts-plist :max_tokens gptel-max-tokens))
+      (plist-put prompts-plist
+                 (if (gptel-openai-use-max-completion-tokens backend)
+                     :max_completion_tokens
+                   :max_tokens)
+                 gptel-max-tokens))
     (when gptel--schema
       (plist-put prompts-plist
                  :response_format (gptel--parse-schema backend gptel--schema)))
@@ -787,7 +792,8 @@ for."
           (protocol "https")
           (header (lambda (_info) `(("api-key" . ,(gptel--get-api-key)))))
           (key 'gptel-api-key)
-          models stream endpoint request-params)
+          models stream endpoint request-params
+          use-max-completion-tokens)
   "Register an Azure backend for gptel with NAME.
 
 Keyword arguments:
@@ -818,6 +824,9 @@ parameters (as plist keys) and values supported by the API.  Use
 these to set parameters that gptel does not provide user options
 for.
 
+USE-MAX-COMPLETION-TOKENS (optional) is a boolean.  When true, the
+request will use :max_completion_tokens instead of :max_tokens.
+
 Example:
 -------
 
@@ -841,6 +850,7 @@ Example:
                   :endpoint endpoint
                   :stream stream
                   :request-params request-params
+                  :use-max-completion-tokens use-max-completion-tokens
                   :url (if protocol
                            (concat protocol "://" host endpoint)
                          (concat host endpoint)))))
